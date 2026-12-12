@@ -1,0 +1,16 @@
+{
+  "name": "nfc-manager",
+  "version": "1.0.0",
+  "description": "Tags NFC → actions (Home Assistant, Move, Bonap/Mealie, HTTP) : une URL locale par tag, scannée depuis le téléphone",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "check": "for f in src/*.js src/actions/*.js public/app.js; do node --check $f || exit 1; done"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

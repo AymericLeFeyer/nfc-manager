@@ -1,0 +1,25 @@
+# Stack Dockhand « nfc-manager » : réseau local uniquement (pas de Pangolin), port 3240.
+# L'image est construite par la CI (.github/workflows/release.yml) et publiée sur GHCR.
+services:
+  nfc-manager:
+    image: ghcr.io/aymericlefeyer/nfc-manager:${TAG:-latest}
+    container_name: nfc-manager
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      # Adresse écrite sur les puces : doit rester stable.
+      PUBLIC_URL: ${PUBLIC_URL:-http://192.168.68.87:3240}
+      # Facultatif : sinon se saisissent dans Réglages. Définis ici, ils l'emportent.
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+      MOVE_URL: ${MOVE_URL:-}
+      MEALIE_URL: ${MEALIE_URL:-}
+      MEALIE_TOKEN: ${MEALIE_TOKEN:-}
+    volumes:
+      - nfc-manager-data:/app/data
+    ports:
+      - '${WEB_PORT:-3240}:3240'
+
+volumes:
+  nfc-manager-data:
+    name: nfc-manager-data
