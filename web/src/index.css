@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+@import 'vibe-design/theme.css';
+
+/*
+  NFC Manager ne définit que ses couleurs de données : une couleur par intégration (famille d'actions).
+  Palette catégorielle commune (Screen Time), pas sombre et pas clair distincts. Sans action = gris neutre.
+*/
+:root {
+  --c-move: #e76624;
+  --c-ha: #338ced;
+  --c-mealie: #00a888;
+  --c-http: #e24d8b;
+  --c-none: #5d6b78;
+}
+:root[data-theme='light'] {
+  --c-move: #f47230;
+  --c-ha: #257de0;
+  --c-mealie: #00b894;
+  --c-http: #ee7fac;
+  --c-none: #9aa7b3;
+}
+@theme inline {
+  --color-move: var(--c-move);
+  --color-ha: var(--c-ha);
+  --color-mealie: var(--c-mealie);
+  --color-http: var(--c-http);
+}
+
+/* Scan NFC : ondes émises par l'antenne, balayage du champ. */
+.nfc-wave { animation: nfc-wave 3.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes nfc-wave { from { transform: scale(1); opacity: .55; } to { transform: scale(var(--to, 4)); opacity: 0; } }
+.nfc-sweep { animation: nfc-sweep 9s linear infinite; }
+@keyframes nfc-sweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nfc-wave, .nfc-sweep { animation: none; } .nfc-wave { opacity: .15; } }

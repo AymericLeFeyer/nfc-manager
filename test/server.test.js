@@ -7,6 +7,10 @@ import path from 'node:path';
 import http from 'node:http';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nfc-'));
+// une interface construite factice : les tests ne dépendent pas de npm run build
+process.env.STATIC_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nfc-web-'));
+fs.writeFileSync(path.join(process.env.STATIC_DIR, 'index.html'), '<!doctype html><div id="root"></div>');
+fs.writeFileSync(path.join(process.env.STATIC_DIR, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
 const store = await import('../src/store.js');
 const { createServer } = await import('../src/server.js');
 
@@ -21,6 +25,7 @@ const upstream = http.createServer(async (req, res) => {
   if (req.url.startsWith('/api/households/shopping/lists?')) return json({ items: [{ id: 'L1', name: 'Courses' }] });
   if (req.url === '/api/households/shopping/lists/L1') return json({ id: 'L1', listItems: [{ note: 'Lait', checked: false }] });
   if (req.url === '/api/households/shopping/items') return json({ ok: true }, 201);
+  if (req.url === '/api/status') return json({ ok: true });
   json({ detail: 'nope' }, 500);
 });
 
@@ -81,6 +86,33 @@ test('création, scan, anti-rebond', async () => {
 
   const done = await fetch(`${base}/t/tiroir-chips?done=${fired.data.id}`).then((r) => r.text());
   assert.match(done, new RegExp(fired.data.id));
+  assert.match(done, /href="\/tags\/tiroir-chips"/, 'lien vers la page du tag dans l\'interface');
+});
+
+test('état des intégrations (lecture seule, sans secret)', async () => {
+  const { data } = await api('/api/status');
+  assert.deepEqual(Object.keys(data.integrations), ['move', 'ha', 'mealie', 'http']);
+  assert.equal(data.integrations.ha.configured, true);
+  assert.ok(data.integrations.ha.lastOk > 0, 'dernier appel réussi tiré de l\'historique');
+  assert.equal(data.integrations.ha.calls30, 1);
+  assert.deepEqual(data.integrations.move.tags, ['tiroir-chips']);
+  assert.ok(!JSON.stringify(data).includes('secret-'), 'aucun jeton');
+  const t = await api('/api/settings/test/move', { method: 'POST' });
+  assert.equal(t.data.ok, true);
+  assert.equal((await api('/api/status')).data.integrations.move.lastTest.ok, true);
+});
+
+test('interface : routes de l\'application, icône publique', async () => {
+  for (const p of ['/', '/tags/tiroir-chips', '/historique', '/reglages']) {
+    const r = await fetch(base + p);
+    assert.equal(r.status, 200, p);
+    assert.match(await r.text(), /id="root"/, p);
+  }
+  const icon = await fetch(`${base}/icon.svg`);
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
+  const unknown = await fetch(`${base}/t/pas-encore`).then((r) => r.text());
+  assert.match(unknown, /href="\/tags\/new\?id=pas-encore"/);
 });
 
 test('erreur d\'une action : les suivantes tournent quand même', async () => {

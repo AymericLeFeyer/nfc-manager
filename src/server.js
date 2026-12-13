@@ -7,9 +7,11 @@ import * as store from './store.js';
 import { fire, normalizeTag, summarize } from './engine.js';
 import { catalog, INTEGRATIONS } from './actions/index.js';
 import { scanPage, unknownTagPage } from './scan-page.js';
+import { status, noteTest } from './status.js';
 
 const PORT = Number(process.env.PORT || 3240);
-const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+// interface construite par Vite (npm run build) ; STATIC_DIR permet aux tests d'en fournir une autre
+const PUBLIC_DIR = path.resolve(process.env.STATIC_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 const VERSION = process.env.APP_VERSION || 'dev';
 
 class HttpError extends Error {
@@ -84,6 +86,9 @@ route('POST', '/api/tags/:id/fire', ({ params, body }) => {
 // Raccourcis iOS « Obtenir le contenu de l'URL » sait aussi faire un GET : même effet, avec anti-rebond.
 route('GET', '/api/tags/:id/fire', ({ params }) => fire(findTag(params.id), { source: 'shortcut' }));
 
+// état des intégrations pour le centre de contrôle et la barre latérale (lecture seule, sans secret)
+route('GET', '/api/status', () => status());
+
 route('GET', '/api/history', ({ query }) => store.getHistory(query.get('tag') || undefined, Math.min(500, Number(query.get('limit')) || 100)));
 
 route('GET', '/api/settings', () => store.publicSettings());
@@ -91,21 +96,26 @@ route('PUT', '/api/settings', ({ body }) => { store.saveSettings(body); return s
 route('POST', '/api/settings/test/:integration', async ({ params }) => {
   const integ = INTEGRATIONS[params.integration];
   if (!integ) throw new HttpError(404, 'Intégration inconnue');
+  let r;
   try {
-    return { ok: true, message: await integ.action.test(store.settings()) };
+    r = { ok: true, message: await integ.action.test(store.settings()) };
   } catch (e) {
-    return { ok: false, message: e.message };
+    r = { ok: false, message: e.message };
   }
+  noteTest(params.integration, r.ok, r.message);
+  return r;
 });
 
 // ── Fichiers statiques ─────────────────────────────────
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon' };
 
 function serveStatic(res, pathname) {
   const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
   const file = path.resolve(PUBLIC_DIR, rel);
   if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
-  res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+  // les fichiers de dist/assets portent leur empreinte dans leur nom : ils peuvent rester en cache
+  const immutable = rel.startsWith('assets/');
+  res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' });
   fs.createReadStream(file).pipe(res);
   return true;
 }
@@ -173,7 +183,8 @@ export function createServer() {
       }
 
       if (req.method === 'GET' && serveStatic(res, url.pathname)) return;
-      if (req.method === 'GET') return serveStatic(res, '/') || send(res, 404, { error: 'Introuvable' });
+      // routes de l'interface (/tags/…, /historique…) : c'est l'application React qui les affiche
+      if (req.method === 'GET') return serveStatic(res, '/') || send(res, 404, { error: 'Interface non construite (npm run build)' });
       throw new HttpError(405, 'Méthode non autorisée');
     } catch (e) {
       const status = e.status || 500;

@@ -1,16 +1,24 @@
 # syntax=docker/dockerfile:1
-FROM node:24-bookworm-slim
 
+# Compilation de l'interface (React + Vite + Vibe Design) : seul le dossier dist/ en sort.
+FROM node:24-bookworm-slim AS web
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY web/ ./web/
+RUN npm run build
+
+FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3240 \
     DATA_DIR=/app/data \
     TZ=Europe/Paris
 
-# Aucune dépendance npm : uniquement le code.
+# Le serveur n'a aucune dépendance npm : uniquement son code et l'interface construite.
 COPY package.json ./
 COPY src/ ./src/
-COPY public/ ./public/
+COPY --from=web /app/dist/ ./dist/
 
 # Tags, réglages et historique vivent dans un volume.
 RUN mkdir -p /app/data && chown -R node:node /app/data
