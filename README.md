@@ -11,7 +11,7 @@ Chaque tag a une URL locale ; on l’écrit sur la puce et, au scan, NFC Manager
 ![Node ≥ 22](https://img.shields.io/badge/node-%E2%89%A5%2022-417e38?logo=nodedotjs&logoColor=white)
 ![Serveur sans dépendance](https://img.shields.io/badge/serveur-z%C3%A9ro%20d%C3%A9pendance-6b7280)
 ![Auto-hébergé](https://img.shields.io/badge/auto--h%C3%A9berg%C3%A9-JSON%20%2B%20Docker-2f7a4d?logo=docker&logoColor=white)
-[![Vibe Design](https://img.shields.io/badge/Vibe%20Design-1.6.0-0ea5e9)](https://github.com/AymericLeFeyer/vibe-design)
+[![Vibe Design](https://img.shields.io/badge/Vibe%20Design-1.9.0-0ea5e9)](https://github.com/AymericLeFeyer/vibe-design)
 
 <br/>
 
